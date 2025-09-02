@@ -47,11 +47,6 @@ THE SOFTWARE.
     return self;
 }
 
-- (void) dealloc
-{
-    [appName release], appName = nil;
-    [super dealloc];
-}
 
 
 

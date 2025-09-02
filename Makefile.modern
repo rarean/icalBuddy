@@ -1,0 +1,94 @@
+# icalBuddy makefile - Modernized Version
+#
+# Updated for macOS 10.15+ with EventKit support
+
+SHELL=/bin/bash
+
+# Version and deployment settings
+CURRDATE=$(shell date +"%Y-%m-%d")
+APP_VERSION=$(shell ./icalBuddy -V 2>/dev/null || echo "2.0.0")
+TEMP_DEPLOYMENT_DIR=deployment/$(APP_VERSION)
+
+# Compiler settings
+COMPILER=clang
+CC_WARN_OPTS=-Wall -Wextra -Wno-unused-parameter -Werror
+CC_STD=-std=c99
+
+# Modern deployment target and architectures
+MACOSX_DEPLOYMENT_TARGET=10.15
+ARCH_FLAGS=-arch x86_64 -arch arm64
+
+# ARC and modern Objective-C flags
+OBJC_FLAGS=-fobjc-arc -fmodules -fcxx-modules
+
+# Debug settings
+ifdef DEBUG
+	ARG_DEBUG=-g -DDEBUG=1
+else
+	ARG_DEBUG=-O3 -DNDEBUG=1
+endif
+
+# Framework settings - Updated for EventKit
+FRAMEWORKS=-framework Foundation -framework EventKit -framework AppKit -framework AddressBook
+
+# Source files
+SOURCE_FILES=icalBuddy[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*.m ANSIEscapeHelper.m HG*.m IcalBuddy*.m *+HGAdditions.m
+
+# Build flags
+BUILD_FLAGS=$(ARG_DEBUG) $(CC_WARN_OPTS) $(CC_STD) $(OBJC_FLAGS) -mmacosx-version-min=$(MACOSX_DEPLOYMENT_TARGET) $(ARCH_FLAGS) $(FRAMEWORKS)
+
+.PHONY: all clean test install
+
+all: icalBuddy
+
+# Main application build
+icalBuddy: $(SOURCE_FILES) icalBuddy.m
+	@echo
+	@echo "---- Compiling modern icalBuddy:"
+	@echo "===================================="
+	@echo "Target: macOS $(MACOSX_DEPLOYMENT_TARGET)+"
+	@echo "Architectures: x86_64, arm64"
+	@echo "ARC: Enabled"
+	$(COMPILER) $(BUILD_FLAGS) -o $@ icalBuddy.m $(SOURCE_FILES)
+	@echo "Build completed successfully"
+
+# Test build with mocked calendar store
+testIcalBuddy: $(SOURCE_FILES) icalBuddy.m calendarStoreMock/*.m
+	@echo
+	@echo "---- Compiling TEST version:"
+	@echo "============================"
+	$(COMPILER) $(BUILD_FLAGS) -DUSE_MOCKED_CALENDARSTORE -o $@ icalBuddy.m calendarStoreMock/*.m $(SOURCE_FILES)
+
+# Clean build artifacts
+clean:
+	rm -f icalBuddy testIcalBuddy
+	rm -rf deployment/
+
+# Check build environment
+check-env:
+	@echo "Build Environment Check:"
+	@echo "========================"
+	@echo "Compiler: $(shell $(COMPILER) --version | head -1)"
+	@echo "macOS Version: $(shell sw_vers -productVersion)"
+	@echo "Xcode Version: $(shell xcodebuild -version 2>/dev/null | head -1 || echo 'Command Line Tools')"
+	@echo "Target: macOS $(MACOSX_DEPLOYMENT_TARGET)+"
+	@echo "Architectures: $(ARCH_FLAGS)"
+	@echo "EventKit Available: $(shell test -d /System/Library/Frameworks/EventKit.framework && echo 'Yes' || echo 'No')"
+
+# Install (placeholder for future implementation)
+install: icalBuddy
+	@echo "Installation target not yet implemented"
+	@echo "Manual installation: copy icalBuddy to /usr/local/bin/"
+
+# Help target
+help:
+	@echo "Available targets:"
+	@echo "  all         - Build icalBuddy (default)"
+	@echo "  test        - Build test version with mocked calendar"
+	@echo "  clean       - Remove build artifacts"
+	@echo "  check-env   - Check build environment"
+	@echo "  install     - Install icalBuddy (not implemented)"
+	@echo "  help        - Show this help"
+	@echo ""
+	@echo "Build options:"
+	@echo "  DEBUG=1     - Build with debug symbols"

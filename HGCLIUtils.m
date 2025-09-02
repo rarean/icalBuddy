@@ -52,13 +52,11 @@ void Print(NSString *aStr)
 // other Printf functions call this, and you call them
 void RealPrintf(NSString *aStr, NSString *aFile, va_list opts)
 {
-    NSString *str = [
-        [[NSString alloc]
+    NSString *str = [[NSString alloc]
             initWithFormat:aStr
             locale:[[NSUserDefaults standardUserDefaults] dictionaryRepresentation]
             arguments:opts
-            ] autorelease
-        ];
+            ];
 
     [str writeToFile:aFile atomically:NO encoding:NSUTF8StringEncoding error:NULL];
 }
@@ -195,7 +193,7 @@ void wordWrapMutableAttrStr(NSMutableAttributedString *mutableAttrStr, NSUIntege
         strIndex++;
     }
 
-    [str release];
+    
 }
 
 

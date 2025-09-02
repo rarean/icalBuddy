@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    branches: [ master ]
+    paths-ignore:
+      - '**.md'
+      - '.github/**'
+
+jobs:
+  release:
+    runs-on: macos-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Build
+      run: make
+      
+    - name: Test
+      run: |
+        ./icalBuddy --version
+        chmod +x test-migration.sh
+        ./test-migration.sh
+        
+    - name: Get version
+      id: version
+      run: echo "VERSION=$(./icalBuddy --version)" >> $GITHUB_OUTPUT
+        
+    - name: Create package
+      run: |
+        chmod +x create-package.sh
+        ./create-package.sh
+        
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        tag_name: v${{ steps.version.outputs.VERSION }}
+        files: |
+          build/icalBuddy-${{ steps.version.outputs.VERSION }}.tar.gz
+          icalBuddy
+        body_path: RELEASE-NOTES-${{ steps.version.outputs.VERSION }}.md
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -51,7 +51,7 @@ NSDate *dateForEndOfDay(NSDate *date)
 
 NSDate *dateByAddingDays(NSDate *date, NSInteger days)
 {
-    NSDateComponents *addDaysComponents = [[[NSDateComponents alloc] init] autorelease];
+    NSDateComponents *addDaysComponents = [[NSDateComponents alloc] init];
     [addDaysComponents setDay:days];
     return [[NSCalendar currentCalendar]
         dateByAddingComponents:addDaysComponents
@@ -63,7 +63,7 @@ NSDate *dateByAddingDays(NSDate *date, NSInteger days)
 
 NSDate *dateByAddingMinutes(NSDate *date, NSInteger minutes)
 {
-    NSDateComponents *addDaysComponents = [[[NSDateComponents alloc] init] autorelease];
+    NSDateComponents *addDaysComponents = [[NSDateComponents alloc] init];
     [addDaysComponents setMinute:minutes];
     return [[NSCalendar currentCalendar]
         dateByAddingComponents:addDaysComponents
@@ -98,7 +98,7 @@ NSInteger getNumWeeksInYear(NSInteger year)
     // because the 31st may have week n:o 1 (of the following year) and the 24th
     // may have week n:o (max-1) -- we want whichever is higher
 
-    NSDateComponents *lastDayOfYearComponents = [[[NSDateComponents alloc] init] autorelease];
+    NSDateComponents *lastDayOfYearComponents = [[NSDateComponents alloc] init];
     [lastDayOfYearComponents setYear:year];
     [lastDayOfYearComponents setMonth:12];
     [lastDayOfYearComponents setDay:31];
@@ -109,7 +109,7 @@ NSInteger getNumWeeksInYear(NSInteger year)
         fromDate:lastDayOfYear
         ] week];
 
-    NSDateComponents *weekBeforeLastDayOfYearComponents = [[[NSDateComponents alloc] init] autorelease];
+    NSDateComponents *weekBeforeLastDayOfYearComponents = [[NSDateComponents alloc] init];
     [weekBeforeLastDayOfYearComponents setYear:year];
     [weekBeforeLastDayOfYearComponents setMonth:12];
     [weekBeforeLastDayOfYearComponents setDay:24];

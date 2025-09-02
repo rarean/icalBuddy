@@ -97,7 +97,7 @@ NSComparisonResult versionNumberCompare(NSString *first, NSString *second)
         return nil;
 
     // set defaults
-    self.ansiEscapeHelper = [[[ANSIEscapeHelper alloc] init] autorelease];
+    self.ansiEscapeHelper = [[ANSIEscapeHelper alloc] init];
     self.versionCheckHeaderName = @"Orghassegsoftwarelatestversion";
 
     self.appName = aAppName;
@@ -106,16 +106,7 @@ NSComparisonResult versionNumberCompare(NSString *first, NSString *second)
     return self;
 }
 
-- (void) dealloc
-{
-    self.delegate = nil;
-    self.ansiEscapeHelper = nil;
-    self.versionCheckHeaderName = nil;
-    self.appName = nil;
-    self.currentVersionStr = nil;
-    self.latestVersionStr = nil;
-    [super dealloc];
-}
+// ARC handles deallocation automatically
 
 
 - (NSString *) latestUpdateVersionOnServerWithError:(NSError **)error
@@ -332,11 +323,11 @@ NSComparisonResult versionNumberCompare(NSString *first, NSString *second)
             }
             else
             {
-                NSAttributedString *whatsChangedAttrStr = [[[NSAttributedString alloc]
+                NSAttributedString *whatsChangedAttrStr = [[NSAttributedString alloc]
                     initWithHTML:whatsChangedData
                     documentAttributes:NULL
-                    ] autorelease];
-                NSMutableAttributedString *whatsChangedMAttrStr = [[[NSMutableAttributedString alloc] init] autorelease];
+                    ];
+                NSMutableAttributedString *whatsChangedMAttrStr = [[NSMutableAttributedString alloc] init];
                 [whatsChangedMAttrStr appendAttributedString:whatsChangedAttrStr];
 
                 // fix bullet points (replace tabs after bullets with spaces)
@@ -354,7 +345,7 @@ NSComparisonResult versionNumberCompare(NSString *first, NSString *second)
             PrintfErr(@"\n\nFailed to load list of changes from server (error: %@)\n\n",
                 (whatsChangedError != nil)?[whatsChangedError localizedDescription]:@"?"
                 );
-            goto cleanup;
+            return;
         }
     }
 
@@ -374,7 +365,7 @@ NSComparisonResult versionNumberCompare(NSString *first, NSString *second)
     }
 
     if (inputChar != 'y' && inputChar != 'Y')
-        goto cleanup;
+        return;
 
     NSString *zipURLStr = [latestVersionZIPURL absoluteString];
 
@@ -396,7 +387,7 @@ NSComparisonResult versionNumberCompare(NSString *first, NSString *second)
     if (exitStatus != 0)
     {
         PrintfErr(@"\n\nAutomatic update failed with exit status %i\n\n", exitStatus);
-        goto cleanup;
+        return;
     }
 
     Printf(@"\n\n");
@@ -417,7 +408,7 @@ NSComparisonResult versionNumberCompare(NSString *first, NSString *second)
     if (exitStatus != 0)
     {
         PrintfErr(@"\n\nAutomatic update failed with exit status %i\n\n", exitStatus);
-        goto cleanup;
+        return;
     }
 
     Printf(@"\n\n");
@@ -444,7 +435,7 @@ NSComparisonResult versionNumberCompare(NSString *first, NSString *second)
     if (exitStatus != 0)
     {
         PrintfErr(@"\n\nAutomatic update failed with exit status %i\n\n", exitStatus);
-        goto cleanup;
+        return;
     }
 
     updateSuccess = YES;

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [ '**' ]  # Test all branches
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  build-test:
+    runs-on: macos-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Build
+      run: make
+    
+    - name: Test
+      run: |
+        ./icalBuddy --version
+        ./icalBuddy --help > /dev/null
+        
+    - name: Run test suite
+      run: |
+        chmod +x test-migration.sh
+        ./test-migration.sh
+        
+    - name: Upload binary
+      uses: actions/upload-artifact@v4
+      with:
+        name: icalBuddy-${{ github.sha }}
+        path: icalBuddy

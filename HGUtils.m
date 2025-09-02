@@ -82,7 +82,7 @@ NSString *translateEscapeSequences(NSString *str)
 
 NSMutableAttributedString *mutableAttrStrWithAttrs(NSString *string, NSDictionary *attrs)
 {
-    return [[[NSMutableAttributedString alloc] initWithString:string attributes:attrs] autorelease];
+    return [[NSMutableAttributedString alloc] initWithString:string attributes:attrs];
 }
 
 // replaces all occurrences of searchStr in str with replaceStr

@@ -53,7 +53,7 @@ struct
     int major;
     int minor;
     int build;
-} version = {1,8,10};
+} version = {2,0,0};
 
 NSString* versionNumberStr()
 {
@@ -63,7 +63,43 @@ NSString* versionNumberStr()
 
 int main(int argc, char *argv[])
 {
-    NSAutoreleasePool *autoReleasePool = [[NSAutoreleasePool alloc] init];
+    @autoreleasepool {
+
+    // Request EventKit permissions synchronously
+    EKEventStore *eventStore = [[EKEventStore alloc] init];
+    
+    // Check current authorization status
+    EKAuthorizationStatus status = [EKEventStore authorizationStatusForEntityType:EKEntityTypeEvent];
+    
+    if (status == EKAuthorizationStatusNotDetermined) {
+        // Need to request permission
+        dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
+        [eventStore requestAccessToEntityType:EKEntityTypeEvent completion:^(BOOL granted, NSError *error) {
+            if (!granted) {
+                fprintf(stderr, "Calendar access denied. Please grant permission in System Preferences > Security & Privacy > Privacy > Calendars.\n");
+            }
+            dispatch_semaphore_signal(semaphore);
+        }];
+        dispatch_semaphore_wait(semaphore, DISPATCH_TIME_FOREVER);
+        
+        // Re-check status after request
+        status = [EKEventStore authorizationStatusForEntityType:EKEntityTypeEvent];
+    }
+    
+    if (status != EKAuthorizationStatusAuthorized) {
+        fprintf(stderr, "Calendar access required. Please grant permission in System Preferences > Security & Privacy > Privacy > Calendars.\n");
+        return 1;
+    }
+    
+    // Also check reminder permissions
+    EKAuthorizationStatus reminderStatus = [EKEventStore authorizationStatusForEntityType:EKEntityTypeReminder];
+    if (reminderStatus == EKAuthorizationStatusNotDetermined) {
+        dispatch_semaphore_t reminderSemaphore = dispatch_semaphore_create(0);
+        [eventStore requestAccessToEntityType:EKEntityTypeReminder completion:^(BOOL granted, NSError *error) {
+            dispatch_semaphore_signal(reminderSemaphore);
+        }];
+        dispatch_semaphore_wait(reminderSemaphore, DISPATCH_TIME_FOREVER);
+    }
 
     // the output buffer string where we add everything we
     // want to print out, and right before terminating
@@ -129,11 +165,11 @@ int main(int argc, char *argv[])
     // ------------------------------------------------------------------
     else if (opts.updatesCheck)
     {
-        HGCLIAutoUpdater *autoUpdater = [[[HGCLIAutoUpdater alloc]
+        HGCLIAutoUpdater *autoUpdater = [[HGCLIAutoUpdater alloc]
             initWithAppName:@"icalBuddy"
             currentVersionStr:versionNumberStr()
-            ] autorelease];
-        IcalBuddyAutoUpdaterDelegate *autoUpdaterDelegate = [[[IcalBuddyAutoUpdaterDelegate alloc] init] autorelease];
+            ];
+        IcalBuddyAutoUpdaterDelegate *autoUpdaterDelegate = [[IcalBuddyAutoUpdaterDelegate alloc] init];
         autoUpdater.delegate = autoUpdaterDelegate;
         [autoUpdater checkForUpdatesWithUI];
     }
@@ -185,12 +221,12 @@ int main(int argc, char *argv[])
         }
         else
         {
-            for (CalCalendarItem *item in calItems)
+            for (EKCalendarItem *item in calItems)
             {
-                if ([item isKindOfClass:[CalEvent class]])
-                    printCalEvent((CalEvent *)item, printOptions, now);
+                if ([item isKindOfClass:[EKEvent class]])
+                    printCalEvent((EKEvent *)item, printOptions, now);
                 else
-                    printCalTask((CalTask *)item, printOptions);
+                    printCalTask((EKReminder *)item, printOptions);
             }
         }
     }
@@ -263,7 +299,6 @@ int main(int argc, char *argv[])
         formattedKeywords = [configDict objectForKey:@"formattedKeywords"];
     flushOutputBuffer(stdoutBuffer, &opts, formattedKeywords);
 
-
-    [autoReleasePool release];
+    } // @autoreleasepool
     return(0);
 }

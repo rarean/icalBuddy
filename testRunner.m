@@ -56,6 +56,6 @@ int main(int argc, char *argv[])
     Printf(@"\n");
     PRINTLN_Y(@"%i/%i tests succeeded.", totalNumSuccesses, totalNumTests);
 
-    [autoReleasePool release];
+    
     return(0);
 }

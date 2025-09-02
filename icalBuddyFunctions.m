@@ -123,12 +123,9 @@ NSArray *getEvents(AppOptions *opts, NSArray *calendars)
     DebugPrintf(@"effective query end date:   %@\n", opts->endDate);
 
     // make predicate for getting all events between start and end dates + use it to get the events
-    NSPredicate *eventsPredicate = [CALENDAR_STORE
-        eventPredicateWithStartDate:opts->startDate
-        endDate:opts->endDate
-        calendars:calendars
-        ];
-    NSArray *ret = [[CALENDAR_STORE defaultCalendarStore] eventsWithPredicate:eventsPredicate];
+    EKEventStore *eventStore = [[CALENDAR_STORE alloc] init];
+    NSPredicate *eventsPredicate = [eventStore predicateForEventsWithStartDate:opts->startDate endDate:opts->endDate calendars:calendars];
+    NSArray *ret = [eventStore eventsMatchingPredicate:eventsPredicate];
 
     // filter results
     if (opts->excludeAllDayEvents)
@@ -140,8 +137,23 @@ NSArray *getEvents(AppOptions *opts, NSArray *calendars)
 
 NSArray *getTasks(AppOptions *opts, NSArray *calendars)
 {
-    NSPredicate *tasksPredicate = nil;
-
+    EKEventStore *eventStore = [[CALENDAR_STORE alloc] init];
+    NSPredicate *tasksPredicate = [eventStore predicateForRemindersInCalendars:calendars];
+    
+    // EventKit uses async completion, but we need sync for CLI tool
+    __block NSArray *allTasks = nil;
+    __block BOOL completed = NO;
+    
+    [eventStore fetchRemindersMatchingPredicate:tasksPredicate completion:^(NSArray *reminders) {
+        allTasks = reminders;
+        completed = YES;
+    }];
+    
+    // Wait for completion
+    while (!completed) {
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+    }
+    
     if (opts->output_is_tasksDueBefore)
     {
         NSDate *dueBeforeDate = nil;
@@ -158,24 +170,24 @@ NSArray *getTasks(AppOptions *opts, NSArray *calendars)
 
         opts->dueBeforeDate = dueBeforeDate;
         DebugPrintf(@"effective query 'due before' date: %@\n", dueBeforeDate);
-        tasksPredicate = [CALENDAR_STORE taskPredicateWithUncompletedTasksDueBefore:dueBeforeDate calendars:calendars];
+        
+        return [allTasks filteredArrayUsingPredicate:
+                [NSPredicate predicateWithFormat:
+                    @"isCompleted == NO && dueDateComponents != nil && dueDateComponents.date <= %@", dueBeforeDate]];
     }
     else if (opts->output_is_uncompletedTasks)
     {
-        tasksPredicate = [CALENDAR_STORE taskPredicateWithUncompletedTasks:calendars];
+        return [allTasks filteredArrayUsingPredicate:
+                [NSPredicate predicateWithFormat:@"isCompleted == NO"]];
     }
     else if (opts->output_is_undatedUncompletedTasks)
     {
-        tasksPredicate = [CALENDAR_STORE taskPredicateWithCalendars:calendars];
-        NSArray *allTasks = [[CALENDAR_STORE defaultCalendarStore] tasksWithPredicate:tasksPredicate];
         return [allTasks filteredArrayUsingPredicate:
                 [NSPredicate predicateWithFormat:
-                    @"isCompleted == NO && dueDate == nil"]];
+                    @"isCompleted == NO && dueDateComponents == nil"]];
     }
     else
         return nil;
-
-    return [[CALENDAR_STORE defaultCalendarStore] tasksWithPredicate:tasksPredicate];
 }
 
 
@@ -206,17 +218,17 @@ NSArray *getCalItems(AppOptions *opts)
 // - sort numerically by priority except treat CalPriorityNone (0) as a special case
 // - if priorities match, sort tasks that are late from their due date to be first and then
 //   order alphabetically by title
-NSInteger prioritySort(CalTask *task1, CalTask *task2, void *context)
+NSInteger prioritySort(EKReminder *task1, EKReminder *task2, void *context)
 {
     if ([task1 priority] < [task2 priority])
     {
-        if ([task1 priority] == CalPriorityNone)
+        if ([task1 priority] == 0)
             return NSOrderedDescending;
         else
             return NSOrderedAscending;
     }
     else if ([task1 priority] > [task2 priority])
-        if ([task2 priority] == CalPriorityNone)
+        if ([task2 priority] == 0)
             return NSOrderedAscending;
         else
             return NSOrderedDescending;
@@ -225,12 +237,12 @@ NSInteger prioritySort(CalTask *task1, CalTask *task2, void *context)
         // check if one task is late and the other is not
         BOOL task1late = NO;
         BOOL task2late = NO;
-        if ([task1 dueDate] != nil &&
-            [now compare:[task1 dueDate]] == NSOrderedDescending
+        if ([task1 dueDateComponents] != nil &&
+            [now compare:[[task1 dueDateComponents] date]] == NSOrderedDescending
             )
             task1late = YES;
-        if ([task2 dueDate] != nil &&
-            [now compare:[task2 dueDate]] == NSOrderedDescending
+        if ([task2 dueDateComponents] != nil &&
+            [now compare:[[task2 dueDateComponents] date]] == NSOrderedDescending
             )
             task2late = YES;
 
@@ -259,7 +271,7 @@ NSArray *sortCalItems(AppOptions *opts, NSArray *calItems)
             retCalItems = [calItems
                 sortedArrayUsingDescriptors:[NSArray
                     arrayWithObjects:
-                        [[[NSSortDescriptor alloc] initWithKey:@"dueDate" ascending:opts->sortTasksByDueDateAscending] autorelease],
+                        [[NSSortDescriptor alloc] initWithKey:@"dueDate" ascending:opts->sortTasksByDueDateAscending],
                         nil
                     ]
                 ];
@@ -351,7 +363,7 @@ NSArray *putItemsUnderSections(AppOptions *opts, NSArray *calItems)
         NSArray *calendars = getCalendars(opts);
         sections = [NSMutableArray arrayWithCapacity:[calendars count]];
 
-        for (CalCalendar *cal in calendars)
+        for (EKCalendar *cal in calendars)
         {
             NSMutableArray *thisCalendarItems = [NSMutableArray arrayWithCapacity:((printingEvents)?[calItems count]:[calItems count])];
 
@@ -360,7 +372,7 @@ NSArray *putItemsUnderSections(AppOptions *opts, NSArray *calItems)
             else if (printingTasks)
                 [thisCalendarItems addObjectsFromArray:calItems];
 
-            [thisCalendarItems filterUsingPredicate:[NSPredicate predicateWithFormat:@"calendar.uid == %@", [cal uid]]];
+            [thisCalendarItems filterUsingPredicate:[NSPredicate predicateWithFormat:@"calendar.calendarIdentifier == %@", [cal calendarIdentifier]]];
 
             if (thisCalendarItems != nil && [thisCalendarItems count] > 0)
             {
@@ -379,7 +391,7 @@ NSArray *putItemsUnderSections(AppOptions *opts, NSArray *calItems)
         {
             // fill allDays using event start dates' days and all spanned days thereafter
             // if the event spans multiple days
-            for (CalEvent *anEvent in calItems)
+            for (EKEvent *anEvent in calItems)
             {
                 // calculate anEvent's days span and limit it to the range of days we
                 // want displayed
@@ -436,12 +448,12 @@ NSArray *putItemsUnderSections(AppOptions *opts, NSArray *calItems)
         else if (printingTasks)
         {
             // fill allDays using task due dates' days
-            for (CalTask *aTask in calItems)
+            for (EKReminder *aTask in calItems)
             {
                 id thisDayKey = nil;
-                if ([aTask dueDate] != nil)
+                if ([aTask dueDateComponents] != nil)
                 {
-                    NSDate *thisTaskDueDate = [aTask dueDate];
+                    NSDate *thisTaskDueDate = [[aTask dueDateComponents] date];
                     NSDate *thisDueDay = dateForStartOfDay(thisTaskDueDate);
                     thisDayKey = thisDueDay;
                 }
@@ -538,13 +550,13 @@ NSArray *putItemsUnderSections(AppOptions *opts, NSArray *calItems)
         sections = [NSMutableArray arrayWithCapacity:4];
 
         // None = 0, High = 1, Medium = 5, Low = 9
-        CalPriority priorities[] = {CalPriorityHigh, CalPriorityMedium, CalPriorityLow, CalPriorityNone};
+        NSUInteger priorities[] = {1, 5, 9, 0}; // High, Medium, Low, None
         int len_priorities = 4;
         for (int i = 0; i < len_priorities; i++)
         {
-            CalPriority priority = priorities[i];
+            NSUInteger priority = priorities[i];
             NSMutableArray *thisCalendarItems = [NSMutableArray arrayWithCapacity:[calItems count]];
-            for (CalTask *aTask in calItems)
+            for (EKReminder *aTask in calItems)
             {
                 if ([aTask priority] == priority)
                     [thisCalendarItems addObject:aTask];
@@ -576,19 +588,19 @@ NSArray *getCalendarStoreCalTypeValuesForUserProvidedValues(NSArray *userProvide
     for (NSString *userProvidedType in userProvidedCalTypes)
     {
         if ([userProvidedType caseInsensitiveCompare:kCalendarTypeBirthday] == NSOrderedSame)
-            [ret addObject:CalCalendarTypeBirthday];
+            [ret addObject:@(EKCalendarTypeBirthday)];
         else if ([userProvidedType caseInsensitiveCompare:kCalendarTypeCalDAV] == NSOrderedSame)
-            [ret addObject:CalCalendarTypeCalDAV];
+            [ret addObject:@(EKCalendarTypeCalDAV)];
         else if ([userProvidedType caseInsensitiveCompare:kCalendarTypeiCloud] == NSOrderedSame)
-            [ret addObject:CalCalendarTypeCalDAV];
+            [ret addObject:@(EKCalendarTypeCalDAV)];
         else if ([userProvidedType caseInsensitiveCompare:kCalendarTypeExchange] == NSOrderedSame)
-            [ret addObject:CalCalendarTypeExchange];
+            [ret addObject:@(EKCalendarTypeExchange)];
         else if ([userProvidedType caseInsensitiveCompare:kCalendarTypeIMAP] == NSOrderedSame)
-            [ret addObject:CalCalendarTypeIMAP];
+            [ret addObject:@(EKCalendarTypeExchange)];
         else if ([userProvidedType caseInsensitiveCompare:kCalendarTypeLocal] == NSOrderedSame)
-            [ret addObject:CalCalendarTypeLocal];
+            [ret addObject:@(EKCalendarTypeLocal)];
         else if ([userProvidedType caseInsensitiveCompare:kCalendarTypeSubscription] == NSOrderedSame)
-            [ret addObject:CalCalendarTypeSubscription];
+            [ret addObject:@(EKCalendarTypeSubscription)];
     }
     return ret;
 }
@@ -624,7 +636,8 @@ void filterCalendars(NSMutableArray *cals, AppOptions *opts)
 
 NSArray *getCalendars(AppOptions *opts)
 {
-    NSMutableArray *calendars = [[[[CALENDAR_STORE defaultCalendarStore] calendars] mutableCopy] autorelease];
+    EKEventStore *eventStore = [[CALENDAR_STORE alloc] init];
+    NSMutableArray *calendars = [[eventStore calendarsForEntityType:EKEntityTypeEvent] mutableCopy];
     filterCalendars(calendars, opts);
     return calendars;
 }

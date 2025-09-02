@@ -95,14 +95,14 @@ void initPrettyPrint(NSMutableAttributedString *aOutputBuffer, PrettyPrintOption
 PrettyPrintOptions getDefaultPrettyPrintOptions();
 
 NSString *dateStr(NSDate *date, DatePrintOption printOption);
-NSString *localizedPriority(CalPriority priority);
-NSString *localizedPriorityTitle(CalPriority priority);
+NSString *localizedPriority(NSUInteger priority);
+NSString *localizedPriorityTitle(NSUInteger priority);
 
-NSMutableAttributedString* getEventPropStr(NSString *propName, CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay);
-NSMutableAttributedString* getTaskPropStr(NSString *propName, CalTask *task, CalItemPrintOption printOptions);
+NSMutableAttributedString* getEventPropStr(NSString *propName, EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay);
+NSMutableAttributedString* getTaskPropStr(NSString *propName, EKReminder *task, CalItemPrintOption printOptions);
 
-void printCalEvent(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay);
-void printCalTask(CalTask *task, CalItemPrintOption printOptions);
+void printCalEvent(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay);
+void printCalTask(EKReminder *task, CalItemPrintOption printOptions);
 void printItemSections(NSArray *sections, CalItemPrintOption printOptions);
 
 void printAllCalendars(AppOptions *opts);

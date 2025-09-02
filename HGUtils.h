@@ -32,9 +32,9 @@ THE SOFTWARE.
 #define kHGInternalErrorDomain          @"org.hasseg"
 
 // helper function macros
-#define kEmptyMutableAttributedString   [[[NSMutableAttributedString alloc] init] autorelease]
-#define ATTR_STR(x)                     [[[NSAttributedString alloc] initWithString:(x)] autorelease]
-#define M_ATTR_STR(x)                   [[[NSMutableAttributedString alloc] initWithString:(x)] autorelease]
+#define kEmptyMutableAttributedString   [[NSMutableAttributedString alloc] init]
+#define ATTR_STR(x)                     [[NSAttributedString alloc] initWithString:(x)]
+#define M_ATTR_STR(x)                   [[NSMutableAttributedString alloc] initWithString:(x)]
 #define WHITESPACE(x)                   [@"" stringByPaddingToLength:(x) withString:@" " startingAtIndex:0]
 
 NSError *hgInternalError(NSInteger code, NSString *description);

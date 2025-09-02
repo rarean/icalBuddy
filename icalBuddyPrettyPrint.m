@@ -121,7 +121,7 @@ NSString* dateStr(NSDate *date, DatePrintOption printOption)
     if (date == nil)
         return @"";
 
-    NSDateFormatter *dateFormatter = [[[NSDateFormatter alloc] init] autorelease];
+    NSDateFormatter *dateFormatter = [[NSDateFormatter alloc] init];
 
     NSString *outputDateStr = nil;
     NSString *outputTimeStr = nil;
@@ -286,13 +286,13 @@ NSString* dateStr(NSDate *date, DatePrintOption printOption)
 
 
 
-PropertyPresentationElements *getEventTitlePresentation(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+PropertyPresentationElements *getEventTitlePresentation(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
     NSString *thisPropTempValue = nil;
 
-    if ([[[event calendar] type] isEqualToString:CalCalendarTypeBirthday])
+    if ([[event calendar] type] == EKCalendarTypeBirthday)
     {
         ABAddressBook *addressBook = [ABAddressBook sharedAddressBook];
 
@@ -308,7 +308,7 @@ PropertyPresentationElements *getEventTitlePresentation(CalEvent *event, CalItem
             // so we have to use the URI to find the ABPerson from the Address Book
             // and print their name from there)
 
-            NSString *personId = [[NSString stringWithFormat:@"%@", [event url]]
+            NSString *personId = [[NSString stringWithFormat:@"%@", [event URL]]
                 stringByReplacingOccurrencesOfString:@"addressbook://"
                 withString:@""
                 ];
@@ -354,7 +354,7 @@ PropertyPresentationElements *getEventTitlePresentation(CalEvent *event, CalItem
     return elements;
 }
 
-PropertyPresentationElements *getEventLocationPresentation(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+PropertyPresentationElements *getEventLocationPresentation(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
@@ -368,7 +368,7 @@ PropertyPresentationElements *getEventLocationPresentation(CalEvent *event, CalI
     return elements;
 }
 
-PropertyPresentationElements *getEventNotesPresentation(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+PropertyPresentationElements *getEventNotesPresentation(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
@@ -406,42 +406,42 @@ PropertyPresentationElements *getEventNotesPresentation(CalEvent *event, CalItem
     return elements;
 }
 
-PropertyPresentationElements *getEventURLPresentation(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+PropertyPresentationElements *getEventURLPresentation(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
     elements.name = M_ATTR_STR(strConcat(localizedStr(kL10nKeyPropNameUrl), @":", nil));
 
-    if ([event url] != nil &&
-        ![[[event calendar] type] isEqualToString:CalCalendarTypeBirthday]
+    if ([event URL] != nil &&
+        [[event calendar] type] != EKCalendarTypeBirthday
         )
-        elements.value = M_ATTR_STR(([NSString stringWithFormat: @"%@", [event url]]));
+        elements.value = M_ATTR_STR(([NSString stringWithFormat: @"%@", [event URL]]));
 
     return elements;
 }
 
-PropertyPresentationElements *getEventUIDPresentation(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+PropertyPresentationElements *getEventUIDPresentation(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
     elements.name = M_ATTR_STR(strConcat(localizedStr(kL10nKeyPropNameUID), @":", nil));
-    elements.value = M_ATTR_STR([event uid]);
+    elements.value = M_ATTR_STR([event calendarItemIdentifier]);
 
     return elements;
 }
 
-PropertyPresentationElements *getEventAttendeesPresentation(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+PropertyPresentationElements *getEventAttendeesPresentation(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
     elements.name = M_ATTR_STR(strConcat(localizedStr(kL10nKeyPropNameAttendees), @":", nil));
 
-    if ([event attendees] != nil && ![[[event calendar] type] isEqualToString:CalCalendarTypeBirthday])
+    if ([event attendees] != nil && [[event calendar] type] != EKCalendarTypeBirthday)
     {
         NSMutableArray *attendeeNames = [NSMutableArray array];
-        for (CalAttendee *attendee in [event attendees])
+        for (EKParticipant *attendee in [event attendees])
         {
-            NSString *attendeeDisplayName = [attendee commonName] ?: [NSString stringWithFormat:@"%@", [attendee address]];
+            NSString *attendeeDisplayName = [attendee name] ?: [NSString stringWithFormat:@"%@", [attendee URL]];
             [attendeeNames addObject:attendeeDisplayName];
         }
         if (0 < printOptions.maxNumPrintedAttendees && printOptions.maxNumPrintedAttendees < attendeeNames.count)
@@ -454,11 +454,11 @@ PropertyPresentationElements *getEventAttendeesPresentation(CalEvent *event, Cal
     return elements;
 }
 
-PropertyPresentationElements *getEventDatetimePresentation(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+PropertyPresentationElements *getEventDatetimePresentation(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
-    if ([[[event calendar] type] isEqualToString:CalCalendarTypeBirthday])
+    if ([[event calendar] type] == EKCalendarTypeBirthday)
     {
         if (!printOptions.singleDay)
             elements.value = M_ATTR_STR(dateStr([event startDate], ONLY_DATE));
@@ -567,7 +567,7 @@ PropertyPresentationElements *getEventDatetimePresentation(CalEvent *event, CalI
 
 
 // returns a pretty-printed string representation of the specified event property
-NSMutableAttributedString* getEventPropStr(NSString *propName, CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+NSMutableAttributedString* getEventPropStr(NSString *propName, EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     if (event == nil)
         return nil;
@@ -653,7 +653,7 @@ NSMutableAttributedString* getEventPropStr(NSString *propName, CalEvent *event, 
 
 
 // pretty-prints out the specified event
-void printCalEvent(CalEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
+void printCalEvent(EKEvent *event, CalItemPrintOption printOptions, NSDate *contextDay)
 {
     if (prettyPrintOptions.maxNumPrintedItems > 0 && prettyPrintOptions.maxNumPrintedItems <= prettyPrintOptions.numPrintedItems)
         return;
@@ -726,7 +726,7 @@ void printCalEvent(CalEvent *event, CalItemPrintOption printOptions, NSDate *con
 
 
 
-PropertyPresentationElements *getTaskTitlePresentation(CalTask *task, CalItemPrintOption printOptions)
+PropertyPresentationElements *getTaskTitlePresentation(EKReminder *task, CalItemPrintOption printOptions)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
@@ -746,7 +746,7 @@ PropertyPresentationElements *getTaskTitlePresentation(CalTask *task, CalItemPri
     return elements;
 }
 
-PropertyPresentationElements *getTaskNotesPresentation(CalTask *task, CalItemPrintOption printOptions)
+PropertyPresentationElements *getTaskNotesPresentation(EKReminder *task, CalItemPrintOption printOptions)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
@@ -779,71 +779,71 @@ PropertyPresentationElements *getTaskNotesPresentation(CalTask *task, CalItemPri
     return elements;
 }
 
-PropertyPresentationElements *getTaskURLPresentation(CalTask *task, CalItemPrintOption printOptions)
+PropertyPresentationElements *getTaskURLPresentation(EKReminder *task, CalItemPrintOption printOptions)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
     elements.name = M_ATTR_STR(strConcat(localizedStr(kL10nKeyPropNameUrl), @":", nil));
 
-    if ([task url] != nil)
-        elements.value = M_ATTR_STR(([NSString stringWithFormat:@"%@", [task url]]));
+    if ([task URL] != nil)
+        elements.value = M_ATTR_STR(([NSString stringWithFormat:@"%@", [task URL]]));
 
     return elements;
 }
 
-PropertyPresentationElements *getTaskUIDPresentation(CalTask *task, CalItemPrintOption printOptions)
+PropertyPresentationElements *getTaskUIDPresentation(EKReminder *task, CalItemPrintOption printOptions)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
     elements.name = M_ATTR_STR(strConcat(localizedStr(kL10nKeyPropNameUID), @":", nil));
-    elements.value = M_ATTR_STR([task uid]);
+    elements.value = M_ATTR_STR([task calendarItemIdentifier]);
 
     return elements;
 }
 
-PropertyPresentationElements *getTaskDatetimePresentation(CalTask *task, CalItemPrintOption printOptions)
+PropertyPresentationElements *getTaskDatetimePresentation(EKReminder *task, CalItemPrintOption printOptions)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
     elements.name = M_ATTR_STR(strConcat(localizedStr(kL10nKeyPropNameDueDate), @":", nil));
 
-    if ([task dueDate] != nil && !printOptions.singleDay)
-        elements.value = M_ATTR_STR(dateStr([task dueDate], DATE_AND_TIME));
+    if ([task dueDateComponents] != nil && !printOptions.singleDay)
+        elements.value = M_ATTR_STR(dateStr([[task dueDateComponents] date], DATE_AND_TIME));
 
     return elements;
 }
 
-NSString *localizedPriority(CalPriority priority)
+NSString *localizedPriority(NSUInteger priority)
 {
     switch(priority)
     {
-        case CalPriorityHigh:
+        case 1: // High priority
             return localizedStr(kL10nKeyPriorityHigh);
             break;
-        case CalPriorityMedium:
+        case 5: // Medium priority
             return localizedStr(kL10nKeyPriorityMedium);
             break;
-        case CalPriorityLow:
+        case 9: // Low priority
             return localizedStr(kL10nKeyPriorityLow);
             break;
-        case CalPriorityNone:
+        case 0: // No priority
             return localizedStr(kL10nKeyPriorityNone);
             break;
     }
     return [NSString stringWithFormat:@"%d", priority];
 }
 
-NSString *localizedPriorityTitle(CalPriority priority)
+NSString *localizedPriorityTitle(NSUInteger priority)
 {
-    if (priority == CalPriorityNone)
+    if (priority == 0)
         return localizedStr(kL10nKeyPriorityTitleNone);
 
     // If we have a specific translation for this priority title:
-    if (priority == CalPriorityLow && localizedStr(kL10nKeyPriorityTitleLow) != nil)
+    if (priority == 9 && localizedStr(kL10nKeyPriorityTitleLow) != nil)
         return localizedStr(kL10nKeyPriorityTitleLow);
-    else if (priority == CalPriorityMedium && localizedStr(kL10nKeyPriorityTitleMedium) != nil)
+    else if (priority == 5 && localizedStr(kL10nKeyPriorityTitleMedium) != nil)
         return localizedStr(kL10nKeyPriorityTitleMedium);
-    else if (priority == CalPriorityHigh && localizedStr(kL10nKeyPriorityTitleHigh) != nil)
+    else if (priority == 1 && localizedStr(kL10nKeyPriorityTitleHigh) != nil)
         return localizedStr(kL10nKeyPriorityTitleHigh);
 
     // Otherwise use the default, generic one:
@@ -851,13 +851,13 @@ NSString *localizedPriorityTitle(CalPriority priority)
              localizedPriority(priority)] capitalizedString];
 }
 
-PropertyPresentationElements *getTaskPriorityPresentation(CalTask *task, CalItemPrintOption printOptions)
+PropertyPresentationElements *getTaskPriorityPresentation(EKReminder *task, CalItemPrintOption printOptions)
 {
     PropertyPresentationElements *elements = [PropertyPresentationElements new];
 
     elements.name = M_ATTR_STR(strConcat(localizedStr(kL10nKeyPropNamePriority), @":", nil));
 
-    if ([task priority] == CalPriorityNone)
+    if ([task priority] == 0)
         return elements;
 
     elements.value = M_ATTR_STR(localizedPriority([task priority]));
@@ -868,7 +868,7 @@ PropertyPresentationElements *getTaskPriorityPresentation(CalTask *task, CalItem
 
 
 // returns a pretty-printed string representation of the specified task property
-NSMutableAttributedString* getTaskPropStr(NSString *propName, CalTask *task, CalItemPrintOption printOptions)
+NSMutableAttributedString* getTaskPropStr(NSString *propName, EKReminder *task, CalItemPrintOption printOptions)
 {
     if (task == nil)
         return nil;
@@ -950,7 +950,7 @@ NSMutableAttributedString* getTaskPropStr(NSString *propName, CalTask *task, Cal
 
 
 // pretty-prints out the specified task
-void printCalTask(CalTask *task, CalItemPrintOption printOptions)
+void printCalTask(EKReminder *task, CalItemPrintOption printOptions)
 {
     if (prettyPrintOptions.maxNumPrintedItems > 0 && prettyPrintOptions.maxNumPrintedItems <= prettyPrintOptions.numPrintedItems)
         return;
@@ -972,8 +972,8 @@ void printCalTask(CalTask *task, CalItemPrintOption printOptions)
         NSMutableAttributedString *prefixStr;
         if (numPrintedProps == 0)
         {
-            BOOL useAlertBullet =   ([task dueDate] != nil &&
-                                     [now compare:[task dueDate]] == NSOrderedDescending);
+            BOOL useAlertBullet =   ([task dueDateComponents] != nil &&
+                                     [now compare:[[task dueDateComponents] date]] == NSOrderedDescending);
             prefixStr = mutableAttrStrWithAttrs(
                 ((useAlertBullet)?prettyPrintOptions.prefixStrBulletAlert:prettyPrintOptions.prefixStrBullet),
                 getBulletStringAttributes(useAlertBullet, task)
@@ -1063,7 +1063,7 @@ void printItemSections(NSArray *sections, CalItemPrintOption printOptions)
         {
             [thisOutput
                 addAttribute:NSForegroundColorAttributeName
-                value:getClosestAnsiColorForColor([[((CalCalendarItem *)[section.items objectAtIndex:0]) calendar] color], YES)
+                value:getClosestAnsiColorForColor([[((EKCalendarItem *)[section.items objectAtIndex:0]) calendar] color], YES)
                 range:NSMakeRange(0, [thisOutput length])
                 ];
         }
@@ -1087,17 +1087,17 @@ void printItemSections(NSArray *sections, CalItemPrintOption printOptions)
         }
 
         // print items in section
-        for (CalCalendarItem *item in section.items)
+        for (EKCalendarItem *item in section.items)
         {
-            if ([item isKindOfClass:[CalEvent class]])
+            if ([item isKindOfClass:[EKEvent class]])
             {
                 NSDate *contextDay = section.eventsContextDay;
                 if (contextDay == nil)
                     contextDay = now;
-                printCalEvent((CalEvent*)item, printOptions, contextDay);
+                printCalEvent((EKEvent*)item, printOptions, contextDay);
             }
-            else if ([item isKindOfClass:[CalTask class]])
-                printCalTask((CalTask*)item, printOptions);
+            else if ([item isKindOfClass:[EKReminder class]])
+                printCalTask((EKReminder*)item, printOptions);
         }
     }
 }
@@ -1108,15 +1108,15 @@ void printAllCalendars(AppOptions *opts)
 {
     NSArray *calendars = getCalendars(opts);
 
-    for (CalCalendar *cal in calendars)
+    for (EKCalendar *cal in calendars)
     {
         ADD_TO_OUTPUT_BUFFER(ATTR_STR(@"• "));
         NSMutableAttributedString *calendarName = M_ATTR_STR([cal title]);
         [calendarName addAttribute:NSForegroundColorAttributeName value:[cal color] range:NSMakeRange(0, [calendarName length])];
         ADD_TO_OUTPUT_BUFFER(calendarName);
         ADD_TO_OUTPUT_BUFFER(ATTR_STR(@"\n"));
-        ADD_TO_OUTPUT_BUFFER(ATTR_STR(([NSString stringWithFormat:@"  type: %@\n", [cal type]])));
-        ADD_TO_OUTPUT_BUFFER(ATTR_STR(([NSString stringWithFormat:@"  UID: %@\n", [cal uid]])));
+        ADD_TO_OUTPUT_BUFFER(ATTR_STR(([NSString stringWithFormat:@"  type: %@\n", @([cal type])])));
+        ADD_TO_OUTPUT_BUFFER(ATTR_STR(([NSString stringWithFormat:@"  UID: %@\n", [cal calendarIdentifier]])));
     }
 }
 
