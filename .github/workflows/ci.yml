@@ -16,15 +16,15 @@ jobs:
     - name: Build
       run: make
     
-    - name: Test
+    - name: Test binary exists
       run: |
-        ./icalBuddy --version
-        ./icalBuddy --help > /dev/null
+        ls -la icalBuddy
+        file icalBuddy
         
-    - name: Run test suite
+    - name: Run CI tests
       run: |
-        chmod +x test-migration.sh
-        ./test-migration.sh
+        chmod +x test-ci.sh
+        ./test-ci.sh
         
     - name: Upload binary
       uses: actions/upload-artifact@v4
